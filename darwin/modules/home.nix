@@ -318,6 +318,10 @@ fi
 
   # Add paths for all shells (matching nushell path.nu)
   home.sessionPath = [
+    # Fabric-delivered CLIs (fabric, lanes, …): fabricd places each release behind a `current`
+    # link and links its commands here, so this comes FIRST — ahead of any stale hand-installed
+    # copy in ~/.cargo/bin (TOOLBOX TB1).
+    "$HOME/.anemnez/bin"
     "/usr/local/bin"
     "$HOME/.npm-global/bin"
     "$HOME/.cargo/bin"
