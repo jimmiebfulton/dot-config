@@ -91,6 +91,7 @@
       "Jimmie-Macbook16" = mkDarwinSystem ./hosts/macbook16.nix;
       "Jimmie-Macbook14-M3" = mkDarwinSystem ./hosts/macbook14.nix;
       "Jimmie-Mac-Studio" = mkDarwinSystem ./hosts/mac-studio.nix;
+      "Jimmie-MB14M1" = mkDarwinSystem ./hosts/macbook14-m1.nix;
     };
   };
 
