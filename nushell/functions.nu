@@ -130,5 +130,3 @@ export def --wrapped clar [...args] {
   claude-anemnez --resume ...$args
 }
 
-# `cl <Name>` / `clr <Name>` live in the agents repo so every node shares one definition.
-export use ~/personal/anemnez/agents/.substrate/agents.nu *

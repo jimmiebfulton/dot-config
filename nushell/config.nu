@@ -41,7 +41,10 @@ $env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt | append {||
 })
 
 use "~/.config/nushell/path.nu" *
-use "~/.config/nushell/local.nu" *
+# local.nu is per host and untracked (.gitignore), so a fresh host has none.
+# `use` resolves at parse time; a const null path makes it a no-op there.
+const local_nu = if ("~/.config/nushell/local.nu" | path exists) { "~/.config/nushell/local.nu" } else { null }
+use $local_nu *
 use "~/.config/nushell/jj.nu" *
 use "~/.config/nushell/prompt.nu" *
 use "~/.config/nushell/alias.nu" *
