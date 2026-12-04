@@ -338,7 +338,9 @@ fi
   # Bootstrap Claude Code native installer (self-manages updates afterward)
   home.activation.installClaudeCode = lib.hm.dag.entryAfter ["writeBoundary"] ''
     if [ ! -f "$HOME/.local/bin/claude" ]; then
-      ${pkgs.curl}/bin/curl -fsSL https://claude.ai/install.sh | ${pkgs.bash}/bin/bash
+      # install.sh uses macOS's own tools from PATH (curl, shasum), and activation
+      # leaves /usr/bin out of PATH; only a fresh host gets here.
+      ${pkgs.curl}/bin/curl -fsSL https://claude.ai/install.sh | PATH="/usr/bin:/bin:$PATH" ${pkgs.bash}/bin/bash
     fi
   '';
 
