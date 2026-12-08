@@ -8,13 +8,13 @@
 # What it sets, on AC power only (battery keeps macOS's defaults):
 #   the Mac never sleeps; disks never sleep; no standby or Power Nap;
 #   wake for network access; the display turns off after `displaySleep`.
-# No screen saver. Screen Sharing is on, so a locked screen can be
-# unlocked from another host. Agents wake the display while they drive
+# No screen saver. Agents wake the display while they drive
 # (caffeinate -du -w <pid>), so no hand-run caffeinate is needed.
 #
-# What it can't set: "require password after the display turns off"
-# needs the person's password (sysadminctl -screenLock off -password -).
-# Activation reads it and says so, by host.
+# What it can't set, only read and name: "require password after the
+# display turns off" (sysadminctl -screenLock fails with
+# MKBDeviceSetGracePeriod -14 on macOS 26), and Screen Sharing, which
+# macOS permits only when turned on in System Settings at the keyboard.
 
 let
   cfg = config.anemnez.drivable;
@@ -43,22 +43,19 @@ in
       /usr/bin/sudo -u ${config.system.primaryUser} \
         /usr/bin/defaults -currentHost write com.apple.screensaver idleTime -int 0 || true
 
+      # macOS permits Screen Sharing only when it is turned on in System
+      # Settings: a daemon loaded by launchctl listens but refuses every
+      # viewer ("Screen Sharing is not permitted"), so this only reads it.
       if /bin/launchctl print system/com.apple.screensharing >/dev/null 2>&1; then
-        echo "drivable: Screen Sharing is on" >&2
+        echo "drivable: Screen Sharing is loaded; if a viewer is refused, turn it off and on in System Settings > General > Sharing" >&2
       else
-        /bin/launchctl enable system/com.apple.screensharing 2>/dev/null
-        /bin/launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
-        if /bin/launchctl print system/com.apple.screensharing >/dev/null 2>&1; then
-          echo "drivable: Screen Sharing turned on" >&2
-        else
-          echo "drivable: Screen Sharing is off: turn it on in System Settings > General > Sharing" >&2
-        fi
+        echo "drivable: Screen Sharing is off: turn it on in System Settings > General > Sharing (at the keyboard)" >&2
       fi
 
       lock="$(/usr/bin/sudo -u ${config.system.primaryUser} /usr/sbin/sysadminctl -screenLock status 2>&1 | /usr/bin/sed 's/.*] //')"
       case "$lock" in
         *"is off"*) echo "drivable: screen lock on idle is off" >&2 ;;
-        *) echo "drivable: $lock; to turn it off (your password): sysadminctl -screenLock off -password -" >&2 ;;
+        *) echo "drivable: $lock; turn it off in System Settings > Lock Screen > Require password after screen saver begins or display is turned off > Never" >&2 ;;
       esac
     '';
   };
