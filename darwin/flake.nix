@@ -87,10 +87,12 @@
     };
   in
   {
+    # Entries are named by each host's LocalHostName, which darwin-rebuild
+    # looks up (hosts renamed 2026-12-06).
     darwinConfigurations = {
-      "Jimmie-Macbook16" = mkDarwinSystem ./hosts/macbook16.nix;
-      "Jimmie-Macbook14-M3" = mkDarwinSystem ./hosts/macbook14.nix;
-      "Jimmie-Mac-Studio" = mkDarwinSystem ./hosts/mac-studio.nix;
+      "Jimmie-MB16M4" = mkDarwinSystem ./hosts/macbook16.nix;
+      "Jimmie-MB14M3" = mkDarwinSystem ./hosts/macbook14.nix;
+      "Jimmie-MSM3" = mkDarwinSystem ./hosts/mac-studio.nix;
       "Jimmie-MB14M1" = mkDarwinSystem ./hosts/macbook14-m1.nix;
     };
   };

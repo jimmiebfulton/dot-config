@@ -6,6 +6,7 @@
     ./packages.nix
     ./homebrew.nix
     ./fonts.nix
+    ./drivable.nix
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";

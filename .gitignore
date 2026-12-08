@@ -37,3 +37,10 @@ git/work.inc
 jj/config.toml
 jj/conf.d/work.toml
 
+
+# Runtime state, never configuration: lane session pointers written by the
+# anemnez launcher, and shell history (zsh per-session, nushell).
+lanes/
+zsh/.zsh_sessions/
+nushell/history.txt
+nushell/history.sqlite3*

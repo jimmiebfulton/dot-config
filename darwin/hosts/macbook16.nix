@@ -13,4 +13,9 @@
   imports = [
     ../configuration.nix
   ];
+
+  # One name per host (the User, 2026-12-06): HostName, LocalHostName and
+  # ComputerName all match the flake entry darwin-rebuild picks by name.
+  networking.hostName = "Jimmie-MB16M4";
+  networking.computerName = "Jimmie-MB16M4";
 }

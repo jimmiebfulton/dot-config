@@ -12,7 +12,7 @@
   # The flake entry darwin-rebuild picks by hostname. A fresh macOS calls
   # itself MacBookPro.localdomain; this names it to match its entry.
   networking.hostName = "Jimmie-MB14M1";
-  networking.computerName = "Jimmie's MB14M1";
+  networking.computerName = "Jimmie-MB14M1";
 
   # launchd hands every job a soft open-files limit of 256. A build's
   # sccache server keeps the limit of whatever first started it, and ~50
