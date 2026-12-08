@@ -42,7 +42,7 @@ let
     build-dir = "${root}/{workspace-path-hash}"
     incremental = false
 
-    # Test scratch space off the shared macOS $TMPDIR (test-tmp-sweep reclaims it).
+    # Test scratch space off the shared macOS temp dir (test-tmp-sweep reclaims it).
     [env]
     TMPDIR = { value = "${home}/.cache/test-tmp", force = true }
   '';
