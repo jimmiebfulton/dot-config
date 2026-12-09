@@ -35,6 +35,7 @@
     brews = [
       "acli"
       "archetect"
+      "jscpd"           # copy/paste detector (not in nixpkgs)
       "node"
       "xcodegen"
       "p6m"
