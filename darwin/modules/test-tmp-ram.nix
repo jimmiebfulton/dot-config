@@ -13,8 +13,8 @@
 # - Bounded: a sixteenth of the host's memory, and test-tmp-sweep keeps
 #   emptying it. Memory is used only as files are written.
 # - Never under /Volumes, so macOS asks for no removable-volume grant.
-# - It mounts only while nothing holds the folder open, and looks again each
-#   minute until it has.
+# - It mounts only over an empty folder nothing holds open, and looks again
+#   each minute until it has, so nothing is left hidden underneath.
 let
   root = "${config.home.homeDirectory}/.cache/test-tmp";
   log = "${config.home.homeDirectory}/Library/Logs/test-tmp-ram.log";
@@ -27,6 +27,23 @@ let
     if [ -n "$(/usr/sbin/lsof -Fn 2>/dev/null | /usr/bin/grep "^n$root/" | /usr/bin/head -1)" ]; then
       say "on the drive: the folder is in use, looking again in a minute"; exit 0
     fi
+    # What the mount would cover is hidden from the cleanup and keeps its space,
+    # so the folder is emptied first. What no test can still want goes: untouched
+    # for an hour (test-tmp-sweep's rule), or from before this boot. Anything
+    # newer keeps the folder on the drive, unless TEST_TMP_QUIET=1 vouches that
+    # no test is running on this host.
+    if [ "''${TEST_TMP_QUIET:-0}" != 1 ]; then
+      boot=$(/usr/sbin/sysctl -n kern.boottime | /usr/bin/sed 's/.*{ sec = \([0-9]*\),.*/\1/')
+      hour=$(( $(/bin/date +%s) - 3600 ))
+      keep=$(( hour > boot ? hour : boot ))
+      # Read by value, and a read that fails keeps the folder: never "nothing new".
+      times=$(/usr/bin/find -x "$root" -mindepth 1 -maxdepth 1 -exec /usr/bin/stat -f %m {} +) \
+        || { say "on the drive: the folder would not read"; exit 1; }
+      new=$(echo "$times" | /usr/bin/awk -v k="$keep" '$1 > k {n++} END {print n+0}')
+      if [ "$new" != 0 ]; then say "on the drive: $new entries are too new to clear, looking again in a minute"; exit 0; fi
+    fi
+    /usr/bin/find -x "$root" -mindepth 1 -maxdepth 1 -exec /bin/rm -rfx {} + || true
+    if [ -n "$(/bin/ls -A "$root")" ]; then say "on the drive: the folder would not empty"; exit 1; fi
     sectors=$(( $(/usr/sbin/sysctl -n hw.memsize) / 16 / 512 ))
     dev=$(/usr/bin/hdiutil attach -nomount "ram://$sectors" 2>/dev/null | /usr/bin/awk '/^\/dev\//{print $1; exit}')
     [ -n "$dev" ] || { say "on the drive: no RAM disk was made"; exit 1; }
