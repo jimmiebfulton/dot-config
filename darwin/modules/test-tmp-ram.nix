@@ -57,6 +57,10 @@ let
     done
     [ -n "$vol" ] || undo "its volume never appeared"
     /sbin/mount -t apfs -o nobrowse,noatime "$vol" "$root" || undo "it would not mount"
+    # Never indexed: Spotlight would read every small file a test writes (D). Said by value, and never a reason to
+    # go without.
+    /usr/bin/mdutil -i off "$root" >/dev/null 2>&1 || true
+    /usr/bin/mdutil -s "$root" 2>&1 | /usr/bin/grep -q 'disabled' || say "Spotlight may index $root: it did not say disabled"
     say "in memory: $(( sectors / 2097152 )) GiB at $root ($dev, $vol)"
   '';
 in
