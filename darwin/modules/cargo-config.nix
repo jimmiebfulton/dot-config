@@ -42,6 +42,15 @@ let
     build-dir = "${root}/{workspace-path-hash}"
     incremental = false
 
+    # File and line in every backtrace, without full debug info: measured on Ergon,
+    # 14% less CPU clean, 29% less after one change, 26% less disk (2026-12-14).
+    # This beats a workspace's own [profile.dev], so it has one home: here. For a
+    # debugger's local variables, set CARGO_PROFILE_DEV_DEBUG=2 for that one run.
+    # Never name a rustc-wrapper in this file: Herald keeps releases off the
+    # compile cache by environment, and a wrapper named here would pass it by.
+    [profile.dev]
+    debug = "line-tables-only"
+
     # Test scratch space off the shared macOS temp dir (test-tmp-sweep reclaims it).
     [env]
     TMPDIR = { value = "${home}/.cache/test-tmp", force = true }
