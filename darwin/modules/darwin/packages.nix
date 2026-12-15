@@ -33,7 +33,11 @@ in
   ];
 
   # System packages
+  # Tools a gate's verdict depends on are pinned here, never Homebrew (P, 12-15):
+  # jscpd at the standards' exact version, xcodegen at the flake lock's.
   environment.systemPackages = with pkgs; [
+    (callPackage ../../pkgs/jscpd.nix { })
+    xcodegen
     _1password-cli
     aichat
     android-tools
