@@ -56,6 +56,7 @@
       "microsoft-teams"
       "orbstack"       # Docker/Linux VM runtime (provides docker CLI in ~/.orbstack/bin)
       "raycast"
+      "screens-connect" # reach this Mac from Screens (Vision Pro, iPhone) outside the LAN; sign in once per Mac
       "whatsapp"
       "parallels"
       "signal"
