@@ -21,9 +21,14 @@
 # hand on one host): developer mode is turned on (DevToolsSecurity), and
 # every launcher of builds and tests is expected in Privacy & Security >
 # Developer Tools, so what it starts runs without a Gatekeeper assessment
-# on its first exec. That list lives in TCC's database, which SIP keeps
-# from any script, so this reads it and names each launcher missing, with
-# the click that adds it; it never writes it.
+# on its first exec. That list lives in TCC's database, which SIP keeps from
+# any process without Full Disk Access, and TCC charges a read made from
+# darwin-rebuild to the terminal it runs in. Full Disk Access for the
+# terminal would pass to every session run from it, so no read is made here
+# (D, 2026-12-22): the grant is proven by behaviour, first-exec reds and
+# syspolicyd's assessments per minute on each host (E,
+# ergon:E/first-exec-waits-on-gatekeeper). This names the launchers and the
+# click that adds each one.
 
 let
   cfg = config.anemnez.drivable;
@@ -86,20 +91,12 @@ in
       echo "drivable: developer mode on" >&2
       /usr/sbin/DevToolsSecurity -enable >/dev/null 2>&1 || echo "drivable: DevToolsSecurity -enable refused" >&2
 
-      # Read only: SIP keeps TCC.db from every writer. A read refused (the
-      # shell that ran darwin-rebuild lacks Full Disk Access) is said as unread.
-      tcc="/Library/Application Support/com.apple.TCC/TCC.db"
-      granted="$(/usr/bin/sqlite3 "$tcc" "select client from access where service='kTCCServiceDeveloperTool' and auth_value=2" 2>/dev/null)" \
-        || granted="unread"
-      if [ "$granted" = "unread" ]; then
-        echo "drivable: Developer Tools unread (TCC.db refused this shell); check System Settings > Privacy & Security > Developer Tools by hand" >&2
-      else
-        for client in ${lib.escapeShellArgs cfg.developerTools}; do
-          if ! printf '%s\n' "$granted" | /usr/bin/grep -qxF "$client"; then
-            echo "drivable: $client is not in Developer Tools: add it in System Settings > Privacy & Security > Developer Tools, +, then turn it on" >&2
-          fi
-        done
-      fi
+      # Never read here: a read needs Full Disk Access in the terminal, which
+      # the standard refuses (D, 2026-12-22). Proven by behaviour instead.
+      echo "drivable: Developer Tools is proven by behaviour (first-exec reds, syspolicyd per minute), not read here; each of these belongs in System Settings > Privacy & Security > Developer Tools (+, then turn it on):" >&2
+      for client in ${lib.escapeShellArgs cfg.developerTools}; do
+        echo "drivable:   $client" >&2
+      done
     '';
   };
 }
