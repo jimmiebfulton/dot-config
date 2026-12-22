@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 # The drivable-host baseline: every swarm Mac, laptops included, can be
 # driven by automation (Minion, UI tests) with its console unlocked.
@@ -47,23 +47,36 @@ in
     };
     developerTools = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        # Bundle ids: the apps whose children build and test.
-        "ai.anemnez.herald"
-        "com.anthropic.claude-code"
-        "com.github.wez.wezterm"
-        # Paths: the CLIs and daemons that start builds and tests.
-        "/Users/${config.system.primaryUser}/.cargo/bin/fabricd"
-        "/Users/${config.system.primaryUser}/.cargo/bin/prova"
-        "/Users/${config.system.primaryUser}/.cargo/bin/sccache"
-        "/Users/${config.system.primaryUser}/.cargo/bin/artichoke"
-        "/Users/${config.system.primaryUser}/.cargo/bin/substrated"
+      # The roots, never their children (D, 2026-12-22, from E's sweep): TCC
+      # charges an exec to its responsible process, and every launchd-started
+      # process is its own, so a granted root covers what it starts (cargo,
+      # rustc, prova, sccache) and a child's own row is never read. Each is a
+      # team build named by bundle id or installed path; its grant lasts once
+      # the house requirement (team OU) is in its signature. `drivable-roots`
+      # lists this host's live roots, to find one missing here.
+      default = let
+        support = "/Users/${config.system.primaryUser}/Library/Application Support/Anemnez/fabricd";
+      in [
+        "com.github.wez.wezterm" # the terminal every lane session runs under
+        "ai.anemnez.herald" # gates: cargo, rustc, prova, sccache, horai
+        "ai.anemnez.agora" # archetect, prova, stoad
+        "ai.anemnez.horaid" # horai
+        "${support}/bin/fabricd"
       ];
-      description = "Launchers expected in Privacy & Security > Developer Tools, by bundle id or path.";
+      description = "Roots expected in Privacy & Security > Developer Tools, by bundle id or path.";
+    };
+    developerToolsExtra = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "This host's further roots, from `drivable-roots` run on it (substrated, the horai tool where they run).";
     };
   };
 
   config = lib.mkIf cfg.enable {
+    # Each live root and what it launches, by TCC's own attribution: read
+    # only, run as the user, signals nothing (D, 2026-12-22).
+    environment.systemPackages = [ (pkgs.writeShellScriptBin "drivable-roots" (builtins.readFile ./drivable-roots.sh)) ];
+
     system.activationScripts.postActivation.text = lib.mkAfter ''
       echo "drivable: AC power: never sleep, display off after ${toString cfg.displaySleep} min" >&2
       /usr/bin/pmset -c sleep 0 disksleep 0 standby 0 powernap 0 womp 1 tcpkeepalive 1 \
@@ -91,10 +104,18 @@ in
       echo "drivable: developer mode on" >&2
       /usr/sbin/DevToolsSecurity -enable >/dev/null 2>&1 || echo "drivable: DevToolsSecurity -enable refused" >&2
 
+      # Remote Login keeps Full Disk Access (the User, 2026-12-22): agents in
+      # this private swarm deploy, troubleshoot and rescue over ssh, including
+      # /Volumes/AIML (Herald's work, gate trees, the build root), and Remote
+      # Login offers nothing narrower. Lanes under WezTerm hold the same reach
+      # locally. Products still narrow to named services. It is a TCC grant,
+      # so it is named here, never read or written.
+      echo "drivable: Remote Login: keep \"Allow full disk access for remote users\" on in System Settings > General > Sharing > Remote Login (i)" >&2
+
       # Never read here: a read needs Full Disk Access in the terminal, which
       # the standard refuses (D, 2026-12-22). Proven by behaviour instead.
       echo "drivable: Developer Tools is proven by behaviour (first-exec reds, syspolicyd per minute), not read here; each of these belongs in System Settings > Privacy & Security > Developer Tools (+, then turn it on):" >&2
-      for client in ${lib.escapeShellArgs cfg.developerTools}; do
+      for client in ${lib.escapeShellArgs (cfg.developerTools ++ cfg.developerToolsExtra)}; do
         echo "drivable:   $client" >&2
       done
     '';

@@ -14,4 +14,11 @@
   # ComputerName all match the flake entry darwin-rebuild picks by name.
   networking.hostName = "Jimmie-MSM3";
   networking.computerName = "Jimmie-MSM3";
+
+  # Developer Tools roots this host runs beyond the shared ones (E's
+  # responsible-pid sweep, 2026-12-22; `drivable-roots` lists them live).
+  anemnez.drivable.developerToolsExtra = [
+    "ai.anemnez.substrated" # lane sessions
+    "/Users/${config.system.primaryUser}/Library/Application Support/Anemnez/fabricd/tools/horai/bin/horai" # sweeps, git, ssh
+  ];
 }
