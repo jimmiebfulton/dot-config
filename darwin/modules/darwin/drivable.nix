@@ -15,6 +15,15 @@
 # display turns off" (sysadminctl -screenLock fails with
 # MKBDeviceSetGracePeriod -14 on macOS 26), and Screen Sharing, which
 # macOS permits only when turned on in System Settings at the keyboard.
+#
+# Developer tools (the User's policy, 2026-12-21 via P: macOS permissions
+# and grants the swarm relies on are declared here once, never granted by
+# hand on one host): developer mode is turned on (DevToolsSecurity), and
+# every launcher of builds and tests is expected in Privacy & Security >
+# Developer Tools, so what it starts runs without a Gatekeeper assessment
+# on its first exec. That list lives in TCC's database, which SIP keeps
+# from any script, so this reads it and names each launcher missing, with
+# the click that adds it; it never writes it.
 
 let
   cfg = config.anemnez.drivable;
@@ -30,6 +39,22 @@ in
       type = lib.types.int;
       default = 10;
       description = "Minutes on AC before the display turns off (0 = never).";
+    };
+    developerTools = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        # Bundle ids: the apps whose children build and test.
+        "ai.anemnez.herald"
+        "com.anthropic.claude-code"
+        "com.github.wez.wezterm"
+        # Paths: the CLIs and daemons that start builds and tests.
+        "/Users/${config.system.primaryUser}/.cargo/bin/fabricd"
+        "/Users/${config.system.primaryUser}/.cargo/bin/prova"
+        "/Users/${config.system.primaryUser}/.cargo/bin/sccache"
+        "/Users/${config.system.primaryUser}/.cargo/bin/artichoke"
+        "/Users/${config.system.primaryUser}/.cargo/bin/substrated"
+      ];
+      description = "Launchers expected in Privacy & Security > Developer Tools, by bundle id or path.";
     };
   };
 
@@ -57,6 +82,24 @@ in
         *"is off"*) echo "drivable: screen lock on idle is off" >&2 ;;
         *) echo "drivable: $lock; turn it off in System Settings > Lock Screen > Require password after screen saver begins or display is turned off > Never" >&2 ;;
       esac
+
+      echo "drivable: developer mode on" >&2
+      /usr/sbin/DevToolsSecurity -enable >/dev/null 2>&1 || echo "drivable: DevToolsSecurity -enable refused" >&2
+
+      # Read only: SIP keeps TCC.db from every writer. A read refused (the
+      # shell that ran darwin-rebuild lacks Full Disk Access) is said as unread.
+      tcc="/Library/Application Support/com.apple.TCC/TCC.db"
+      granted="$(/usr/bin/sqlite3 "$tcc" "select client from access where service='kTCCServiceDeveloperTool' and auth_value=2" 2>/dev/null)" \
+        || granted="unread"
+      if [ "$granted" = "unread" ]; then
+        echo "drivable: Developer Tools unread (TCC.db refused this shell); check System Settings > Privacy & Security > Developer Tools by hand" >&2
+      else
+        for client in ${lib.escapeShellArgs cfg.developerTools}; do
+          if ! printf '%s\n' "$granted" | /usr/bin/grep -qxF "$client"; then
+            echo "drivable: $client is not in Developer Tools: add it in System Settings > Privacy & Security > Developer Tools, +, then turn it on" >&2
+          fi
+        done
+      fi
     '';
   };
 }
