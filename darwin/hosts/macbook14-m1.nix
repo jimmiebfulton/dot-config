@@ -25,4 +25,8 @@
       RunAtLoad = true;
     };
   };
+
+  # The host's capacity (modules/darwin/capacity.nix), as L wrote and read it
+  # back on 2026-12-23 (L m/117331): P m/117319; machine goes to 2 once a lane's run counts in the host's room (ergon:L/a-lanes-run-counts-in-the-hosts-room).
+  anemnez.capacity = { machine = 1; swarm = 1; };
 }

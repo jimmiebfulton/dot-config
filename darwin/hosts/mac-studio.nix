@@ -21,4 +21,8 @@
     "ai.anemnez.substrated" # lane sessions
     "/Users/${config.system.primaryUser}/Library/Application Support/Anemnez/fabricd/tools/horai/bin/horai" # sweeps, git, ssh
   ];
+
+  # The host's capacity (modules/darwin/capacity.nix), as L wrote and read it
+  # back on 2026-12-23 (L m/117331): 28 cores: load sat at 49-54 with 6 of 6 taken (E, 12-23), so 4 until load holds near the core count.
+  anemnez.capacity = { machine = 4; swarm = 2; };
 }

@@ -13,6 +13,7 @@ in
     ./fonts.nix
     ./drivable.nix
     ./spotlight.nix
+    ./capacity.nix
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";

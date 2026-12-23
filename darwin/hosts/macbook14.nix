@@ -25,4 +25,8 @@
     "ai.anemnez.substrated" # lane sessions
     "/Users/${config.system.primaryUser}/Library/Application Support/Anemnez/fabricd/tools/horai/bin/horai" # sweeps, git, ssh
   ];
+
+  # The host's capacity (modules/darwin/capacity.nix), as L wrote and read it
+  # back on 2026-12-23 (L m/117331): as its slots file said; swarm 2 (P m/117319).
+  anemnez.capacity = { machine = 3; swarm = 2; };
 }
