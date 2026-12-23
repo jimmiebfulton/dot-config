@@ -26,6 +26,12 @@
       credential = {
         helper = "osxkeychain";
       };
+      # Every anemnez repo is private: a lock that names one over HTTPS (Fabric,
+      # Herald, Iris, Artichoke and SDK commits from mid-November on) fetches it
+      # over ssh instead. Cargo's own libgit2 fetch reads this file
+      # (~/.config/git/config) and honours it, so net.git-fetch-with-cli is not
+      # needed (E, 2026-12-22: fabric 47b317dc, cargo fetch 401 without, green with).
+      url."ssh://git@github.com/anemnez/".insteadOf = "https://github.com/anemnez/";
     };
 
     includes = [
