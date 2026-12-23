@@ -11,10 +11,14 @@
 #     mds on macOS 27 carries the key and logs '"ExternalVolumesIgnore" is set.
 #     All external volumes (except backup) will be ignored' when it reads it.
 #     Read at mds start, so it holds from the next restart of mds.
-#   - spotlight-volumes-off, a root daemon that wakes on every change to
-#     /Volumes and turns indexing off on each mounted volume that is not
-#     internal: `mdutil -i off`, the mechanism that keeps /Volumes/AIML off
-#     today. It holds before mds rereads its preferences.
+#   - spotlight-volumes-off, a root daemon that wakes on every mount
+#     (StartOnMount) and turns indexing off on each mounted volume that is not
+#     internal and says "Indexing enabled": `mdutil -i off`, the mechanism that
+#     keeps /Volumes/AIML off today. It holds before mds rereads its
+#     preferences. It never wakes on /Volumes changing (WatchPaths): woken that
+#     way it ran every 10 s, its throttle, on the three hosts with AIML
+#     (2026-12-22), each run trying `mdutil -i off` on a volume mdutil can't
+#     resolve from launchd's context.
 #   - Neither writes a .metadata_never_index: mdutil's own state is kept on the
 #     volume and needs no marker.
 #
@@ -50,14 +54,20 @@ let
       if printf '%s\n' "$info" | /usr/bin/grep -Eq '^ *Device Location: *Internal'; then continue; fi
       status="$(bounded /usr/bin/mdutil -s "$mp" 2>&1 || true)"
       case "$status" in
-        *disabled*) ;;
-        *)
+        *"Indexing enabled"*)
           bounded /usr/bin/mdutil -i off "$mp" >/dev/null 2>&1 || true
           after="$(bounded /usr/bin/mdutil -s "$mp" 2>&1 || true)"
           case "$after" in
             *disabled*) say "off: $mp" ;;
             *) say "still on: $mp: $(printf '%s' "$after" | /usr/bin/tr '\n' ' ')" ;;
           esac
+          ;;
+        *disabled*) ;;
+        *)
+          # An answer that is neither (mdutil can't resolve the path from here):
+          # nothing to turn off, said once until it changes.
+          line="unread: $mp: $(printf '%s' "$status" | /usr/bin/tr '\n' ' ')"
+          if [ "$line" != "$(/usr/bin/tail -1 /var/log/spotlight-volumes-off.log 2>/dev/null | /usr/bin/cut -d' ' -f3-)" ]; then say "$line"; fi
           ;;
       esac
     done
@@ -74,7 +84,6 @@ in
       type = lib.types.listOf lib.types.str;
       default = [
         "${home}/personal" # project checkouts, their target/ and .build/
-        "${home}/anemnez"
         "${home}/work"
         "${home}/.anemnez" # Horai homes and build dirs, Herald state, the build root when there is no AIML
         "${home}/.cargo"
@@ -82,7 +91,7 @@ in
         "${home}/Library/Developer"
         "${home}/Library/Caches"
       ];
-      description = "Data-volume folders in Spotlight's Search Privacy list. A folder that does not exist yet is named and skipped.";
+      description = "Data-volume folders for Spotlight's Search Privacy list, each without a space. Activation names the ones on this host until the list it named is unchanged.";
     };
   };
 
@@ -95,7 +104,7 @@ in
       serviceConfig = {
         Label = "ai.anemnez.spotlight-volumes-off";
         ProgramArguments = [ "${volumesOff}" ];
-        WatchPaths = [ "/Volumes" ];
+        StartOnMount = true;
         RunAtLoad = true;
         ThrottleInterval = 10;
         StandardOutPath = "/var/log/spotlight-volumes-off.log";
@@ -112,23 +121,27 @@ in
       # "Will Create" and succeeds on a missing file, so readability is tested
       # with -r, never with Print.
       plist=/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist
-      have=""
+      # What was last named, so a host whose list is unchanged reads quiet.
+      named=/var/db/anemnez-spotlight-named
+      want=""
+      for p in ${lib.escapeShellArgs cfg.exclusions}; do
+        if [ -e "$p" ]; then want="$want $p"; fi
+      done
+      want="''${want# }"
+      todo=""
       if [ -r "$plist" ]; then
         have="$(/usr/libexec/PlistBuddy -c 'Print :Exclusions' "$plist" 2>/dev/null | /usr/bin/sed -n 's/^ *\(\/.*\)$/\1/p')"
-      else
-        echo "spotlight: cannot read $plist, so every folder below is named" >&2
+        for p in $want; do
+          if ! printf '%s\n' "$have" | /usr/bin/grep -qxF "$p"; then todo="$todo $p"; fi
+        done
+      elif [ "$(cat "$named" 2>/dev/null)" != "$want" ]; then
+        todo=" $want"
       fi
-      todo=0
-      for p in ${lib.escapeShellArgs cfg.exclusions}; do
-        if [ ! -e "$p" ]; then echo "spotlight: $p does not exist here, nothing to exclude" >&2; continue; fi
-        if [ -n "$have" ] && printf '%s\n' "$have" | /usr/bin/grep -qxF "$p"; then continue; fi
-        if [ "$todo" = 0 ]; then
-          echo "spotlight: add each of these in System Settings > Spotlight > Search Privacy (+):" >&2
-        fi
-        echo "spotlight:   $p" >&2
-        todo=$((todo + 1))
-      done
-      if [ "$todo" = 0 ]; then echo "spotlight: every folder is in Search Privacy" >&2; fi
+      if [ -n "$todo" ]; then
+        echo "spotlight: add each of these in System Settings > Spotlight > Search Privacy (+), if not there yet:" >&2
+        for p in $todo; do echo "spotlight:   $p" >&2; done
+        printf '%s\n' "$want" > "$named"
+      fi
     '';
   };
 }
