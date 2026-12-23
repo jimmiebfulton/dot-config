@@ -19,13 +19,13 @@
 #     volume and needs no marker.
 #
 # Folders in the Data volume (`exclusions`): Spotlight's Search Privacy list,
-# the Exclusions array of the Data volume's VolumeConfiguration.plist. The file
-# is root's, under a folder TCC guards, so the write needs darwin-rebuild run as
-# root from a terminal with Full Disk Access (WezTerm, or Remote Login, both of
-# which hold it). When it cannot read the file, activation names each folder to
-# add by hand in System Settings > Spotlight > Search Privacy. Folder markers
-# (.metadata_never_index below a volume root, a .noindex name) are not used:
-# the first is read only at a volume root, and the second renames the folder.
+# the Exclusions array of the Data volume's VolumeConfiguration.plist. macOS
+# refuses root's write there even with Full Disk Access, so the list is the
+# person's: activation names each folder still to add in System Settings >
+# Spotlight > Search Privacy, reading the file when it can to skip the ones in.
+# Folder markers (.metadata_never_index below a volume root, a .noindex name)
+# are not used: the first is read only at a volume root, and the second renames
+# the folder.
 #
 # Not touched here: corespotlightd, the CoreSpotlight index of what apps donate.
 # Its load on the Studio is Apple Intelligence's knowledge updater and Shortcuts'
@@ -105,29 +105,30 @@ in
 
     system.activationScripts.postActivation.text = lib.mkAfter ''
       echo "spotlight: off for every external volume (ExternalVolumesIgnore, spotlight-volumes-off)" >&2
+      # The Search Privacy list can't be declared: root's write to
+      # .Spotlight-V100 is refused even from a terminal with Full Disk Access
+      # ("Operation not permitted", MB14M3 2026-12-22). Activation only reads it,
+      # and names each folder still to add by hand. PlistBuddy's Print says
+      # "Will Create" and succeeds on a missing file, so readability is tested
+      # with -r, never with Print.
       plist=/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist
-      pb=/usr/libexec/PlistBuddy
-      if ! $pb -c 'Print' "$plist" >/dev/null 2>&1; then
-        echo "spotlight: cannot read $plist (run darwin-rebuild from a terminal with Full Disk Access); add each of these in System Settings > Spotlight > Search Privacy (+):" >&2
-        for p in ${lib.escapeShellArgs cfg.exclusions}; do echo "spotlight:   $p" >&2; done
+      have=""
+      if [ -r "$plist" ]; then
+        have="$(/usr/libexec/PlistBuddy -c 'Print :Exclusions' "$plist" 2>/dev/null | /usr/bin/sed -n 's/^ *\(\/.*\)$/\1/p')"
       else
-        $pb -c 'Print :Exclusions' "$plist" >/dev/null 2>&1 || $pb -c 'Add :Exclusions array' "$plist"
-        have="$($pb -c 'Print :Exclusions' "$plist" 2>/dev/null | /usr/bin/sed -n 's/^ *\(\/.*\)$/\1/p')"
-        added=0
-        for p in ${lib.escapeShellArgs cfg.exclusions}; do
-          if [ ! -e "$p" ]; then echo "spotlight: $p does not exist here, not excluded" >&2; continue; fi
-          if printf '%s\n' "$have" | /usr/bin/grep -qxF "$p"; then continue; fi
-          $pb -c "Add :Exclusions: string $p" "$plist" && added=$((added + 1)) \
-            || echo "spotlight: could not add $p; add it in System Settings > Spotlight > Search Privacy" >&2
-        done
-        if [ "$added" != 0 ]; then
-          # mds reads the list when it starts: restart it once so the new
-          # entries take, and it purges what they cover from the index.
-          echo "spotlight: $added folders added to Search Privacy; restarting mds" >&2
-          /bin/launchctl kickstart -k system/com.apple.metadata.mds 2>/dev/null \
-            || echo "spotlight: mds would not restart; the exclusions take at the next restart" >&2
-        fi
+        echo "spotlight: cannot read $plist, so every folder below is named" >&2
       fi
+      todo=0
+      for p in ${lib.escapeShellArgs cfg.exclusions}; do
+        if [ ! -e "$p" ]; then echo "spotlight: $p does not exist here, nothing to exclude" >&2; continue; fi
+        if [ -n "$have" ] && printf '%s\n' "$have" | /usr/bin/grep -qxF "$p"; then continue; fi
+        if [ "$todo" = 0 ]; then
+          echo "spotlight: add each of these in System Settings > Spotlight > Search Privacy (+):" >&2
+        fi
+        echo "spotlight:   $p" >&2
+        todo=$((todo + 1))
+      done
+      if [ "$todo" = 0 ]; then echo "spotlight: every folder is in Search Privacy" >&2; fi
     '';
   };
 }

@@ -1,5 +1,10 @@
 { config, pkgs, inputs, ... }:
 
+let
+  # Where screenshots land. screencapture does not make the folder, and none of
+  # the four hosts had it, so a screenshot to a file failed: activation makes it.
+  screenshots = "/Users/${config.system.primaryUser}/Documents/Screenshots";
+in
 {
   # Import all darwin system modules
   imports = [
@@ -17,6 +22,10 @@
   system = {
     # Required for user-specific options (homebrew, system defaults, etc.)
     primaryUser = "jimmie";
+    activationScripts.postActivation.text = ''
+      /usr/bin/sudo -u ${config.system.primaryUser} /bin/mkdir -p "${screenshots}" \
+        || echo "screencapture: could not make ${screenshots}; screenshots to a file fail until it exists" >&2
+    '';
     defaults = {
       NSGlobalDomain = {
         AppleShowAllExtensions = true;
@@ -63,7 +72,7 @@
           StandardHideWidgets = 0;
         };
         "com.apple.screencapture" = {
-          location = "~/Documents/Screenshots";
+          location = screenshots;
           type = "png";
         };
         # Disable Mission Control keyboard shortcuts
