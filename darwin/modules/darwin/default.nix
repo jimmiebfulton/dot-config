@@ -14,6 +14,7 @@ in
     ./drivable.nix
     ./spotlight.nix
     ./capacity.nix
+    ./fsev-sampler.nix
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";
